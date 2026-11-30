@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no">
+  <title>Летающая 3D Свинья — 4K</title>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Arial', sans-serif;
+      touch-action: none;
+      background-color: #000;
+    }
+    #info {
+      position: absolute;
+      top: 15px; left: 15px;
+      color: white;
+      background: rgba(0,0,0,0.6);
+      padding: 8px 16px;
+      border-radius: 30px;
+      font-size: 18px; font-weight: bold;
+      backdrop-filter: blur(5px);
+      border: 1px solid rgba(255,255,255,0.3);
+      pointer-events: none; z-index: 10;
+    }
+    #hunger-bar {
+      position: absolute;
+      top: 15px; right: 15px;
+      width: 180px;
+      background: rgba(0,0,0,0.7);
+      border-radius: 30px; padding: 5px;
+      border: 2px solid #ffaa00;
+      box-shadow: 0 0 15px rgba(255,170,0,0.5);
+      z-index: 10; pointer-events: none;
+    }
+    #hunger-fill {
+      height: 20px; width: 100%;
+      background: linear-gradient(90deg, #ff5500, #ffaa00);
+      border-radius: 30px; transition: width 0.2s;
+    }
+    #hunger-text {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      color: white; font-weight: bold;
+      text-shadow: 1px 1px 2px black;
+      font-size: 12px; white-space: nowrap;
+    }
+    .controls {
+      position: absolute; bottom: 30px; left: 0; right: 0;
+      display: flex; justify-content: center; gap: 20px;
+      padding: 10px 20px; pointer-events: none; z-index: 20;
+    }
+    .btn {
+      pointer-events: auto;
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(255,255,255,0.6);
+      color: white; font-size: 36px; font-weight: bold;
+      display: flex; align-items: center; justify-content: center;
+      user-select: none; touch-action: manipulation;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      transition: transform 0.05s, background 0.1s;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.92); background: rgba(255,255,255,0.4); }
+    .btn-left, .btn-right { background: rgba(100,200,255,0.25); border-color: #88ddff; }
+    .btn-up, .btn-down { background: rgba(255,200,100,0.25); border-color: #ffcc66; }
+    .spacer { width: 80px; }
+    body.keyboard-mode .controls { opacity: 0.2; transition: opacity 0.3s; }
+    body.keyboard-mode .controls:hover { opacity: 0.9; }
+    #device-indicator {
+      position: absolute; top: 15px; left: 50%;
+      transform: translateX(-50%);
+      color: #aaffaa;
+      background: rgba(0,0,0,0.5);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      border: 1px solid #44aa44;
+      z-index: 10; pointer-events: none; white-space: nowrap;
+    }
+    @media (max-width: 600px) {
+      .btn { width: 70px; height: 70px; font-size: 30px; }
+      .spacer { width: 60px; }
+      #hunger-bar { width: 130px; }
+      #device-indicator { font-size: 10px; padding: 4px 10px; }
+    }
+    #gameover {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      background: rgba(0,0,0,0.85);
+      padding: 30px 50px;
+      border-radius: 20px;
+      font-size: 32px; font-weight: bold;
+      border: 3px solid #ff5500;
+      text-align: center;
+      z-index: 100; display: none;
+      box-shadow: 0 0 50px rgba(255,0,0,0.6);
+      pointer-events: none;
+    }
+    #gameover small { display: block; font-size: 18px; margin-top: 15px; color: #ccc; }
+    #score {
+      position: absolute; bottom: 120px; left: 20px;
+      color: #ffdd44; font-size: 24px; font-weight: bold;
+      text-shadow: 0 0 15px #ffaa00;
+      z-index: 10;
+      background: rgba(0,0,0,0.5);
+      padding: 8px 18px;
+      border-radius: 30px;
+      border-left: 4px solid #ffaa00;
+      pointer-events: none;
+    }
+    #instruction {
+      position: absolute; bottom: 120px; right: 20px;
+      color: #aaa; font-size: 14px;
+      background: rgba(0,0,0,0.5);
+      padding: 8px 14px;
+      border-radius: 20px;
+      pointer-events: none; z-index: 10;
+    }
+    #loading {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      color: #ffdd44; font-size: 24px;
+      font-weight: bold; z-index: 200;
+      text-shadow: 0 0 20px #ff8800;
+      text-align: center;
+    }
+    #loading small { display: block; font-size: 14px; color: #aaa; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div id="loading">⏳ Загрузка 4K текстур и моделей...<small>Подготовка окружения</small></div>
+  <div id="info">🐷 Летающая Свинья 4K</div>
+  <div id="device-indicator">Определение устройства...</div>
+  <div id="hunger-bar">
+    <div id="hunger-fill" style="width:100%"></div>
+    <div id="hunger-text">Голод: 100%</div>
+  </div>
+  <div id="score">⛽ 0 канистр</div>
+  <div id="instruction">Собирай канистры с бензином!</div>
+  
+  <div class="controls">
+    <div class="btn btn-left" id="btnLeft">←</div>
+    <div class="spacer"></div>
+    <div class="btn btn-up" id="btnUp">↑</div>
+    <div class="btn btn-down" id="btnDown">↓</div>
+    <div class="spacer"></div>
+    <div class="btn btn-right" id="btnRight">→</div>
+  </div>
+
+  <div id="gameover">
+    💀 Свинья проголодалась!
+    <small>Нажми чтобы начать заново</small>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // --- Автоопределение устройства ---
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (isTouchDevice && window.innerWidth < 900);
+    const isTablet = isTouchDevice && !isMobile && window.innerWidth < 1400;
+    const isDesktop = !isTouchDevice && !isMobile;
+    
+    // Определяем "4K способность" — высокое разрешение экрана + достаточная мощность
+    const screenPixels = window.innerWidth * window.innerHeight * (window.devicePixelRatio || 1);
+    const is4KCapable = isDesktop && screenPixels > 2000000;
+    const isHighEnd = isDesktop || (isTablet && screenPixels > 1500000);
+
+    const deviceIndicator = document.getElementById('device-indicator');
+    
+    // Пресеты качества
+    let quality;
+    if (is4KCapable) {
+      // Максимальное 4K качество для мощных ПК
+      quality = {
+        name: '4K ULTRA',
+        shadows: true,
+        sphereSegments: 64,
+        cylinderSegments: 32,
+        antialias: true,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 3),
+        shadowMapSize: 4096,
+        canCount: 40,
+        fogFar: 150,
+        groundSegments: 128,
+        cloudCount: 30,
+        wingSegments: 24,
+        textureSize: 2048,
+        envMapSize: 1024,
+        anisotropy: 16,
+        lightIntensity: 1.5,
+        extraLights: true,
+        postprocessing: false // не добавляем дорогой пост-эффект чтобы сохранить FPS
+      };
+      deviceIndicator.textContent = '🖥️ ПК 4K ULTRA — максимальное качество';
+      deviceIndicator.style.color = '#ffdd44';
+      deviceIndicator.style.borderColor = '#ffaa00';
+      deviceIndicator.style.background = 'rgba(50,30,0,0.7)';
+    } else if (isDesktop) {
+      // Стандартное HD качество для обычных ПК
+      quality = {
+        name: 'HD HIGH',
+        shadows: true,
+        sphereSegments: 48,
+        cylinderSegments: 24,
+        antialias: true,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        shadowMapSize: 2048,
+        canCount: 30,
+        fogFar: 120,
+        groundSegments: 96,
+        cloudCount: 24,
+        wingSegments: 20,
+        textureSize: 1024,
+        envMapSize: 512,
+        anisotropy: 8,
+        lightIntensity: 1.4,
+        extraLights: true,
+        postprocessing: false
+      };
+      deviceIndicator.textContent = '💻 ПК HD HIGH — высокое качество';
+      deviceIndicator.style.color = '#88aaff';
+      deviceIndicator.style.borderColor = '#4488aa';
+    } else if (isTablet) {
+      // Среднее качество для планшетов
+      quality = {
+        name: 'TABLET MEDIUM',
+        shadows: true,
+        sphereSegments: 32,
+        cylinderSegments: 16,
+        antialias: true,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 1.8),
+        shadowMapSize: 1024,
+        canCount: 22,
+        fogFar: 90,
+        groundSegments: 64,
+        cloudCount: 16,
+        wingSegments: 16,
+        textureSize: 512,
+        envMapSize: 256,
+        anisotropy: 4,
+        lightIntensity: 1.3,
+        extraLights: false,
+        postprocessing: false
+      };
+      deviceIndicator.textContent = '📱 Планшет — среднее качество';
+      deviceIndicator.style.color = '#aaffaa';
+      deviceIndicator.style.borderColor = '#44aa44';
+    } else {
+      // Мобильное качество (оптимизация для FPS)
+      quality = {
+        name: 'MOBILE OPTIMIZED',
+        shadows: false,
+        sphereSegments: 20,
+        cylinderSegments: 10,
+        antialias: false,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+        shadowMapSize: 512,
+        canCount: 16,
+        fogFar: 70,
+        groundSegments: 48,
+        cloudCount: 12,
+        wingSegments: 12,
+        textureSize: 256,
+        envMapSize: 128,
+        anisotropy: 2,
+        lightIntensity: 1.3,
+        extraLights: false,
+        postprocessing: false
+      };
+      deviceIndicator.textContent = '📱 Мобильное устройство — оптимизация';
+      deviceIndicator.style.color = '#aaffaa';
+      deviceIndicator.style.borderColor = '#44aa44';
+    }
+
+    if (!isTouchDevice) {
+      document.body.classList.add('keyboard-mode');
+    }
+
+    // Скрываем экран загрузки после инициализации
+    setTimeout(() => {
+      const loadingEl = document.getElementById('loading');
+      if (loadingEl) loadingEl.style.display = 'none';
+    }, 300);
+
+    // --- Инициализация сцены ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    scene.fog = new THREE.Fog(0x87CEEB, 40, quality.fogFar);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 8, 22);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ 
+      antialias: quality.antialias,
+      powerPreference: 'high-performance',
+      alpha: false,
+      stencil: false,
+      depth: true
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = quality.shadows;
+    if (quality.shadows) {
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
+    renderer.setPixelRatio(quality.pixelRatio);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    // Включаем анизотропную фильтрацию для 4K
+    if (renderer.capabilities.getMaxAnisotropy) {
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      quality.anisotropy = Math.min(quality.anisotropy, maxAniso);
+    }
+    document.body.appendChild(renderer.domElement);
+
+    // --- Процедурные текстуры высокого качества ---
+    function createNoiseTexture(size, baseColor, variation, type = 'ground') {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      
+      // Базовая заливка
+      ctx.fillStyle = baseColor;
+      ctx.fillRect(0, 0, size, size);
+      
+      const baseR = parseInt(baseColor.slice(1,3), 16);
+      const baseG = parseInt(baseColor.slice(3,5), 16);
+      const baseB = parseInt(baseColor.slice(5,7), 16);
+      
+      if (type === 'ground') {
+        // Текстура травы — шум + травинки
+        const imgData = ctx.getImageData(0, 0, size, size);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const v = (Math.random() - 0.5) * variation;
+          data[i] = Math.max(0, Math.min(255, baseR + v));
+          data[i+1] = Math.max(0, Math.min(255, baseG + v + Math.random() * 20));
+          data[i+2] = Math.max(0, Math.min(255, baseB + v * 0.5));
+        }
+        ctx.putImageData(imgData, 0, 0);
+        
+        // Добавляем травинки
+        ctx.strokeStyle = 'rgba(30,90,30,0.5)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < size * 4; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const h = 2 + Math.random() * 5;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + (Math.random() - 0.5) * 2, y - h);
+          ctx.stroke();
+        }
+      } else if (type === 'skin') {
+        // Текстура кожи свиньи — поры
+        const imgData = ctx.getImageData(0, 0, size, size);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const v = (Math.random() - 0.5) * variation * 0.6;
+          data[i] = Math.max(0, Math.min(255, baseR + v));
+          data[i+1] = Math.max(0, Math.min(255, baseG + v));
+          data[i+2] = Math.max(0, Math.min(255, baseB + v));
+        }
+        ctx.putImageData(imgData, 0, 0);
+        
+        // Поры
+        for (let i = 0; i < size * 20; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const r = 0.5 + Math.random() * 1.5;
+          ctx.fillStyle = `rgba(180,80,100,${0.1 + Math.random() * 0.2})`;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (type === 'cloud') {
+        // Текстура облака — мягкий шум
+        const imgData = ctx.getImageData(0, 0, size, size);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const v = Math.random() * variation;
+          data[i] = Math.max(0, Math.min(255, baseR + v));
+          data[i+1] = Math.max(0, Math.min(255, baseG + v));
+          data[i+2] = Math.max(0, Math.min(255, baseB + v));
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+      
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = quality.anisotropy;
+      return texture;
+    }
+
+    // Создаём текстуры
+    const groundTexture = createNoiseTexture(quality.textureSize, '#3a7a3a', 60, 'ground');
+    groundTexture.repeat.set(40, 40);
+    
+    const skinTexture = createNoiseTexture(quality.textureSize / 2, '#ffaac0', 40, 'skin');
+    skinTexture.repeat.set(2, 2);
+    
+    const cloudTexture = createNoiseTexture(quality.textureSize / 4, '#ffffff', 40, 'cloud');
+
+    // Нормал-мап для земли (усиливает рельеф)
+    function createNormalMap(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(size, size);
+      const data = imgData.data;
+      // Простой шум-нормаль
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = 128 + (Math.random() - 0.5) * 80;
+        data[i+1] = 128 + (Math.random() - 0.5) * 80;
+        data[i+2] = 255;
+        data[i+3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(40, 40);
+      tex.anisotropy = quality.anisotropy;
+      return tex;
+    }
+
+    // --- Освещение высокого качества ---
+    const ambientLight = new THREE.AmbientLight(0x5566aa, 0.7);
+    scene.add(ambientLight);
+
+    // Hemisphere light для реалистичного неба/земли
+    const hemiLight = new THREE.HemisphereLight(0x88bbff, 0x336633, 0.6);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5e6, quality.lightIntensity);
+    sunLight.position.set(20, 30, 15);
+    sunLight.castShadow = quality.shadows;
+    sunLight.receiveShadow = quality.shadows;
+    if (quality.shadows) {
+      sunLight.shadow.mapSize.width = quality.shadowMapSize;
+      sunLight.shadow.mapSize.height = quality.shadowMapSize;
+      const d = 50;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.camera.near = 1;
+      sunLight.shadow.camera.far = 120;
+      sunLight.shadow.bias = -0.0003;
+      sunLight.shadow.normalBias = 0.02;
+    }
+    scene.add(sunLight);
+
+    // Дополнительные источники света для 4K
+    if (quality.extraLights) {
+      const rimLight = new THREE.PointLight(0xff8844, 0.8, 60);
+      rimLight.position.set(-15, 10, -15);
+      scene.add(rimLight);
+      
+      const fillLight = new THREE.PointLight(0x6688ff, 0.5, 50);
+      fillLight.position.set(15, 8, 10);
+      scene.add(fillLight);
+      
+      const backLight = new THREE.DirectionalLight(0x88aaff, 0.4);
+      backLight.position.set(-5, 15, -25);
+      scene.add(backLight);
+    }
+
+    // --- Земля с 4K текстурой ---
+    const groundGeometry = new THREE.CircleGeometry(300, quality.groundSegments);
+    const groundMaterial = new THREE.MeshStandardMaterial({ 
+      map: groundTexture,
+      color: 0xffffff,
+      roughness: 0.9, 
+      metalness: 0.02,
+      normalMap: is4KCapable ? createNormalMap(512) : null,
+      normalScale: new THREE.Vector2(0.5, 0.5)
+    });
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -15;
+    ground.receiveShadow = quality.shadows;
+    scene.add(ground);
+
+    const gridHelper = new THREE.GridHelper(300, 80, 0x88aa88, 0x446644);
+    gridHelper.position.y = -14.9;
+    scene.add(gridHelper);
+
+    // --- Улучшенные облака с текстурами ---
+    function createCloud(x, y, z, scale) {
+      const cloudGroup = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ 
+        map: cloudTexture,
+        color: 0xffffff, 
+        emissive: 0xdddddd, 
+        emissiveIntensity: 0.1,
+        transparent: true, 
+        opacity: 0.9,
+        roughness: 1.0,
+        metalness: 0.0,
+        depthWrite: false
+      });
+      const geo = new THREE.SphereGeometry(1, is4KCapable ? 16 : 10, is4KCapable ? 16 : 10);
+      const count = 6 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, mat);
+        const angle = (i / count) * Math.PI * 2;
+        const rad = 0.8 + Math.random() * 1.2;
+        p.position.set(
+          Math.cos(angle) * rad * 1.3,
+          (Math.random() - 0.5) * 0.6,
+          Math.sin(angle) * rad * 0.9
+        );
+        p.scale.set(
+          1.0 + Math.random() * 1.0,
+          0.5 + Math.random() * 0.4,
+          0.8 + Math.random() * 0.8
+        );
+        p.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+        cloudGroup.add(p);
+      }
+      cloudGroup.position.set(x, y, z);
+      if (scale) cloudGroup.scale.setScalar(scale);
+      return cloudGroup;
+    }
+    for (let i = 0; i < quality.cloudCount; i++) {
+      const x = (Math.random() - 0.5) * 180;
+      const y = 8 + Math.random() * 25;
+      const z = (Math.random() - 0.5) * 180 - 20;
+      const scale = 1.2 + Math.random() * 2;
+      scene.add(createCloud(x, y, z, scale));
+    }
+
+    // --- СВИНЬЯ 4K КАЧЕСТВА ---
+    const pigGroup = new THREE.Group();
+
+    // Материалы с текстурами высокого разрешения
+    const skinMat = new THREE.MeshStandardMaterial({ 
+      map: skinTexture,
+      color: 0xffaac0, 
+      roughness: 0.42, 
+      metalness: 0.03,
+      emissive: 0x110008,
+      emissiveIntensity: 0.08,
+      normalScale: new THREE.Vector2(0.3, 0.3)
+    });
+    const skinDarkMat = new THREE.MeshStandardMaterial({ 
+      color: 0xff88aa, 
+      roughness: 0.45, 
+      metalness: 0.03 
+    });
+    const snoutMat = new THREE.MeshStandardMaterial({ 
+      color: 0xff7799, 
+      roughness: 0.32, 
+      metalness: 0.08 
+    });
+    const eyeWhiteMat = new THREE.MeshStandardMaterial({ 
+      color: 0xf8f8ff, 
+      roughness: 0.15, 
+      metalness: 0.0,
+      emissive: 0x222222,
+      emissiveIntensity: 0.25
+    });
+    const eyePupilMat = new THREE.MeshStandardMaterial({ 
+      color: 0x0a0a14, 
+      roughness: 0.05,
+      metalness: 0.5
+    });
+    const eyeHighlightMat = new THREE.MeshStandardMaterial({ 
+      color: 0xffffff, 
+      roughness: 0.0,
+      emissive: 0xffffff,
+      emissiveIntensity: 2.0
+    });
+
+    const SEG = quality.sphereSegments;
+    const wingSeg = quality.wingSegments;
+
+    // Тело
+    const bodyGeo = new THREE.SphereGeometry(1.8, SEG, SEG);
+    const body = new THREE.Mesh(bodyGeo, skinMat);
+    body.scale.set(1.0, 0.85, 1.15);
+    body.castShadow = quality.shadows;
+    body.receiveShadow = quality.shadows;
+    pigGroup.add(body);
+
+    // Шея
+    const neckGeo = new THREE.SphereGeometry(1.0, SEG, SEG);
+    const neck = new THREE.Mesh(neckGeo, skinMat);
+    neck.position.set(0, 0.6, 1.3);
+    neck.scale.set(0.9, 0.8, 0.7);
+    neck.castShadow = quality.shadows;
+    neck.receiveShadow = quality.shadows;
+    pigGroup.add(neck);
+
+    // Голова
+    const headGeo = new THREE.SphereGeometry(1.15, SEG, SEG);
+    const head = new THREE.Mesh(headGeo, skinMat);
+    head.position.set(0, 1.0, 2.0);
+    head.scale.set(1.0, 0.95, 1.0);
+    head.castShadow = quality.shadows;
+    head.receiveShadow = quality.shadows;
+    pigGroup.add(head);
+
+    // Пятачок
+    const snoutGeo = new THREE.CylinderGeometry(0.65, 0.7, 0.55, quality.cylinderSegments + 8);
+    const snout = new THREE.Mesh(snoutGeo, snoutMat);
+    snout.position.set(0, 0.8, 2.95);
+    snout.rotation.x = Math.PI / 2;
+    snout.castShadow = quality.shadows;
+    pigGroup.add(snout);
+
+    // Ободок пятачка
+    const snoutRingGeo = new THREE.TorusGeometry(0.62, 0.06, is4KCapable ? 16 : 8, is4KCapable ? 48 : 24);
+    const snoutRingMat = new THREE.MeshStandardMaterial({ color: 0xdd5588, roughness: 0.4 });
+    const snoutRing = new THREE.Mesh(snoutRingGeo, snoutRingMat);
+    snoutRing.position.set(0, 0.8, 3.15);
+    snoutRing.rotation.x = Math.PI / 2;
+    pigGroup.add(snoutRing);
+
+    // Ноздри
+    const nostrilGeo = new THREE.SphereGeometry(0.13, 12, 12);
+    const nostrilMat = new THREE.MeshStandardMaterial({ color: 0x661133, roughness: 0.6 });
+    const n1 = new THREE.Mesh(nostrilGeo, nostrilMat);
+    n1.position.set(-0.25, 0.8, 3.2); n1.scale.set(1, 1.3, 0.5); pigGroup.add(n1);
+    const n2 = new THREE.Mesh(nostrilGeo, nostrilMat);
+    n2.position.set(0.25, 0.8, 3.2); n2.scale.set(1, 1.3, 0.5); pigGroup.add(n2);
+
+    // Глаза
+    const eyeWhiteGeo = new THREE.SphereGeometry(0.32, is4KCapable ? 32 : 20, is4KCapable ? 32 : 20);
+    const eyePupilGeo = new THREE.SphereGeometry(0.18, is4KCapable ? 24 : 16, is4KCapable ? 24 : 16);
+    const eyeHighlightGeo = new THREE.SphereGeometry(0.06, 10, 10);
+    
+    function createEye(x, y, z, pupilOffsetX) {
+      const eyeGroup = new THREE.Group();
+      const white = new THREE.Mesh(eyeWhiteGeo, eyeWhiteMat);
+      white.castShadow = quality.shadows;
+      eyeGroup.add(white);
+      const pupil = new THREE.Mesh(eyePupilGeo, eyePupilMat);
+      pupil.position.set(pupilOffsetX, 0, 0.22);
+      eyeGroup.add(pupil);
+      const highlight = new THREE.Mesh(eyeHighlightGeo, eyeHighlightMat);
+      highlight.position.set(pupilOffsetX - 0.06, 0.06, 0.38);
+      eyeGroup.add(highlight);
+      eyeGroup.position.set(x, y, z);
+      return eyeGroup;
+    }
+    pigGroup.add(createEye(-0.48, 1.35, 2.65, -0.04), createEye(0.48, 1.35, 2.65, 0.04));
+
+    // Брови
+    const browMat = new THREE.MeshStandardMaterial({ color: 0x884466, roughness: 0.5 });
+    const browGeo = new THREE.SphereGeometry(0.1, 12, 12);
+    const browL = new THREE.Mesh(browGeo, browMat);
+    browL.position.set(-0.5, 1.65, 2.75); browL.scale.set(1.5, 0.5, 0.5); pigGroup.add(browL);
+    const browR = new THREE.Mesh(browGeo, browMat);
+    browR.position.set(0.5, 1.65, 2.75); browR.scale.set(1.5, 0.5, 0.5); pigGroup.add(browR);
+
+    // Уши
+    const earGeo = new THREE.ConeGeometry(0.55, 1.1, is4KCapable ? 16 : 10);
+    const earMat = new THREE.MeshStandardMaterial({ 
+      color: 0xff99bb, 
+      roughness: 0.42,
+      emissive: 0x220011,
+      emissiveIntensity: 0.1
+    });
+    const earInnerMat = new THREE.MeshStandardMaterial({ color: 0xffbbcc, roughness: 0.5 });
+    
+    function createEar(side) {
+      const earGroup = new THREE.Group();
+      const outer = new THREE.Mesh(earGeo, earMat);
+      outer.castShadow = quality.shadows;
+      earGroup.add(outer);
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.8, 10), earInnerMat);
+      inner.position.z = 0.1; inner.position.y = -0.05;
+      earGroup.add(inner);
+      earGroup.position.set(side * 0.85, 1.9, 1.85);
+      earGroup.rotation.z = side * -0.45;
+      earGroup.rotation.x = -0.25;
+      return earGroup;
+    }
+    pigGroup.add(createEar(-1), createEar(1));
+
+    // Крылья высокого качества
+    const wingMat = new THREE.MeshStandardMaterial({ 
+      color: 0xffddee, 
+      roughness: 0.38, 
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.96,
+      emissive: 0x332222,
+      emissiveIntensity: 0.1
+    });
+    const wingTipMat = new THREE.MeshStandardMaterial({ 
+      color: 0xffbbcc, 
+      roughness: 0.35,
+      side: THREE.DoubleSide
+    });
+    
+    function createWing(side) {
+      const wing = new THREE.Group();
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0);
+      wingShape.bezierCurveTo(0.8, 0.5, 1.8, 0.9, 2.5, 0.3);
+      wingShape.bezierCurveTo(2.8, 0.0, 2.5, -0.5, 2.0, -0.6);
+      wingShape.bezierCurveTo(1.4, -0.8, 0.6, -0.6, 0.0, 0);
+      
+      const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelThickness: 0.02,
+        bevelSize: 0.02,
+        bevelSegments: is4KCapable ? 4 : 2,
+        curveSegments: wingSeg
+      });
+      
+      const mainWing = new THREE.Mesh(wingGeo, wingMat);
+      mainWing.castShadow = quality.shadows;
+      mainWing.rotation.y = Math.PI / 2;
+      mainWing.position.z = 0.02;
+      wing.add(mainWing);
+      
+      for (let i = 0; i < 5; i++) {
+        const featherGeo = new THREE.SphereGeometry(0.35, 10, 10);
+        const feather = new THREE.Mesh(featherGeo, wingTipMat);
+        feather.scale.set(0.5, 1.6, 0.25);
+        feather.position.set((i - 2) * 0.22, -0.1 + i * 0.05, 2.0 + i * 0.12);
+        feather.rotation.x = -0.3 + i * 0.08;
+        feather.castShadow = quality.shadows;
+        wing.add(feather);
+      }
+      
+      wing.position.set(side * 1.4, 0.5, 0.2);
+      wing.rotation.z = side * -0.4;
+      wing.rotation.x = 0.2;
+      return wing;
+    }
+    
+    const wingL = createWing(-1);
+    const wingR = createWing(1);
+    pigGroup.add(wingL, wingR);
+
+    // Хвостик-спиралька
+    const tailGroup = new THREE.Group();
+    const tailSegments = 10;
+    for (let i = 0; i < tailSegments; i++) {
+      const t = i / (tailSegments - 1);
+      const angle = t * Math.PI * 2.5;
+      const radius = 0.15 + t * 0.35;
+      const tubeGeo = new THREE.TorusGeometry(radius, 0.06, is4KCapable ? 12 : 6, is4KCapable ? 24 : 12);
+      const tube = new THREE.Mesh(tubeGeo, skinDarkMat);
+      tube.position.set(
+        Math.cos(angle) * radius * 0.8,
+        t * 0.5,
+        -1.9 - Math.sin(angle) * radius * 0.4
+      );
+      tube.rotation.x = Math.PI / 2;
+      tube.rotation.z = angle;
+      tube.castShadow = quality.shadows;
+      tailGroup.add(tube);
+    }
+    pigGroup.add(tailGroup);
+
+    // Ноги с копытцами
+    const legGeo = new THREE.CylinderGeometry(0.32, 0.38, 0.8, is4KCapable ? 16 : 10);
+    const hoofGeo = new THREE.SphereGeometry(0.38, is4KCapable ? 16 : 10, is4KCapable ? 16 : 10);
+    const hoofMat = new THREE.MeshStandardMaterial({ color: 0x663344, roughness: 0.6 });
+    
+    [[-0.7, -1.1, 0.9], [0.7, -1.1, 0.9], [-0.7, -1.1, -0.7], [0.7, -1.1, -0.7]].forEach(pos => {
+      const leg = new THREE.Mesh(legGeo, skinMat);
+      leg.position.set(pos[0], pos[1], pos[2]);
+      leg.castShadow = quality.shadows;
+      leg.receiveShadow = quality.shadows;
+      pigGroup.add(leg);
+      
+      const hoof = new THREE.Mesh(hoofGeo, hoofMat);
+      hoof.position.set(pos[0], pos[1] - 0.45, pos[2]);
+      hoof.scale.set(1, 0.6, 1.1);
+      hoof.castShadow = quality.shadows;
+      pigGroup.add(hoof);
+    });
+
+    // Румянец
+    const blushMat = new THREE.MeshStandardMaterial({ 
+      color: 0xff6688, 
+      transparent: true, 
+      opacity: 0.55,
+      roughness: 0.8
+    });
+    const blushGeo = new THREE.SphereGeometry(0.28, 12, 12);
+    const blushL = new THREE.Mesh(blushGeo, blushMat);
+    blushL.position.set(-0.85, 0.85, 2.5); blushL.scale.set(1, 0.6, 0.3); pigGroup.add(blushL);
+    const blushR = new THREE.Mesh(blushGeo, blushMat);
+    blushR.position.set(0.85, 0.85, 2.5); blushR.scale.set(1, 0.6, 0.3); pigGroup.add(blushR);
+
+    pigGroup.scale.set(0.85, 0.85, 0.85);
+    pigGroup.position.set(0, 2, 0);
+    scene.add(pigGroup);
+
+    // --- КАНИСТРЫ 4K ---
+    const cans = [];
+
+    function createCan() {
+      const group = new THREE.Group();
+      
+      const bodyMat = new THREE.MeshStandardMaterial({ 
+        color: 0xdd6600, 
+        emissive: 0x552200, 
+        emissiveIntensity: 0.25,
+        roughness: 0.22, 
+        metalness: 0.75 
+      });
+      const capMat = new THREE.MeshStandardMaterial({ 
+        color: 0xdddddd, 
+        metalness: 0.95, 
+        roughness: 0.12 
+      });
+      const handleMat = new THREE.MeshStandardMaterial({ 
+        color: 0xaaaaaa, 
+        metalness: 0.9, 
+        roughness: 0.15 
+      });
+      const stickerMat = new THREE.MeshStandardMaterial({ 
+        color: 0xffaa00, 
+        roughness: 0.5,
+        emissive: 0x552200,
+        emissiveIntensity: 0.3
+      });
+      const glowMat = new THREE.MeshStandardMaterial({ 
+        color: 0xffcc00, 
+        emissive: 0xff8800,
+        emissiveIntensity: 0.9
+      });
+      
+      const bodyGeo = new THREE.CylinderGeometry(0.7, 0.7, 1.4, is4KCapable ? 32 : 16);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.castShadow = quality.shadows;
+      body.receiveShadow = quality.shadows;
+      body.position.y = 0.7;
+      group.add(body);
+      
+      // Рёбра жёсткости
+      for (let i = 0; i < 5; i++) {
+        const ribGeo = new THREE.TorusGeometry(0.72, 0.04, 6, is4KCapable ? 32 : 16);
+        const rib = new THREE.Mesh(ribGeo, bodyMat);
+        rib.rotation.x = Math.PI / 2;
+        rib.position.y = 0.25 + i * 0.25;
+        group.add(rib);
+      }
+
+      const capGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, is4KCapable ? 24 : 12);
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.castShadow = quality.shadows;
+      cap.position.y = 1.5;
+      group.add(cap);
+      
+      // Крышечка-винтик
+      const capTopGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 8);
+      const capTop = new THREE.Mesh(capTopGeo, capMat);
+      capTop.position.y = 1.65;
+      group.add(capTop);
+
+      const handleGeo = new THREE.TorusGeometry(0.38, 0.1, is4KCapable ? 12 : 8, is4KCapable ? 32 : 16);
+      const handle = new THREE.Mesh(handleGeo, handleMat);
+      handle.rotation.x = Math.PI / 2;
+      handle.position.y = 1.8;
+      handle.position.z = 0.2;
+      handle.castShadow = quality.shadows;
+      group.add(handle);
+      
+      // Наклейка
+      const stickerGeo = new THREE.BoxGeometry(0.5, 0.7, 0.05);
+      const sticker = new THREE.Mesh(stickerGeo, stickerMat);
+      sticker.position.set(0, 0.8, 0.71);
+      group.add(sticker);
+      
+      // Молния
+      const boltShape = new THREE.Shape();
+      boltShape.moveTo(-0.05, 0.25);
+      boltShape.lineTo(0.1, 0.05);
+      boltShape.lineTo(0.02, 0.05);
+      boltShape.lineTo(0.12, -0.2);
+      boltShape.lineTo(-0.1, 0.0);
+      boltShape.lineTo(-0.02, 0.0);
+      boltShape.lineTo(-0.12, 0.25);
+      boltShape.lineTo(-0.05, 0.25);
+      const boltGeo = new THREE.ShapeGeometry(boltShape);
+      const boltMat = new THREE.MeshStandardMaterial({ color: 0x111111, side: THREE.DoubleSide });
+      const bolt = new THREE.Mesh(boltGeo, boltMat);
+      bolt.position.set(0, 0.85, 0.75);
+      group.add(bolt);
+
+      // Свечение
+      const glowGeo = new THREE.SphereGeometry(0.18, 12, 12);
+      const glow = new THREE.Mesh(glowGeo, glowMat);
+      glow.position.set(0.45, 1.0, 0.45);
+      group.add(glow);
+      
+      // Точечный свет
+      if (quality.extraLights) {
+        const canLight = new THREE.PointLight(0xffaa00, 0.8, 6);
+        canLight.position.set(0, 1.0, 0);
+        group.add(canLight);
+      }
+
+      return group;
+    }
+
+    function spawnCan() {
+      const can = createCan();
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 12 + Math.random() * 35;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      const y = 1.5 + Math.random() * 16;
+      can.position.set(x, y, z);
+      can.rotation.y = Math.random() * Math.PI * 2;
+      can.userData = { 
+        phase: Math.random() * Math.PI * 2,
+        baseY: y,
+        rotationSpeed: 0.3 + Math.random() * 0.5
+      };
+      scene.add(can);
+      cans.push(can);
+    }
+
+    for (let i = 0; i < quality.canCount; i++) {
+      spawnCan();
+    }
+
+    // --- Состояние игры ---
+    let hunger = 100;
+    let score = 0;
+    let gameOver = false;
+    
+    const speed = isMobile ? 0.4 : 0.35;
+    const rotationSpeed = 0.05;
+    
+    const keys = { left: false, right: false, up: false, down: false };
+
+    function bindButton(id, key) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); keys[key] = true; };
+      const end = (e) => { e.preventDefault(); keys[key] = false; };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', end, { passive: false });
+      el.addEventListener('touchcancel', end, { passive: false });
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+    }
+    bindButton('btnLeft', 'left');
+    bindButton('btnRight', 'right');
+    bindButton('btnUp', 'up');
+    bindButton('btnDown', 'down');
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
+    });
+
+    document.getElementById('gameover').addEventListener('click', () => {
+      if (gameOver) {
+        hunger = 100; score = 0; gameOver = false;
+        document.getElementById('gameover').style.display = 'none';
+        pigGroup.position.set(0, 5, 0);
+        pigGroup.rotation.set(0, 0, 0);
+        cans.forEach(can => scene.remove(can));
+        cans.length = 0;
+        for (let i = 0; i < quality.canCount; i++) spawnCan();
+        updateUI();
+      }
+    });
+
+    function updateUI() {
+      const fill = document.getElementById('hunger-fill');
+      const text = document.getElementById('hunger-text');
+      fill.style.width = Math.max(0, hunger) + '%';
+      text.textContent = `Голод: ${Math.floor(hunger)}%`;
+      fill.style.background = hunger < 30 
+        ? 'linear-gradient(90deg, #ff0000, #ff5500)' 
+        : 'linear-gradient(90deg, #ff5500, #ffaa00)';
+      document.getElementById('score').textContent = `⛽ ${score} канистр`;
+    }
+
+    // --- Анимация ---
+    let clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const delta = clock.getDelta();
+      const time = performance.now() * 0.001;
+
+      if (!gameOver) {
+        if (keys.up) {
+          const forward = new THREE.Vector3(0, 0, 1);
+          forward.applyQuaternion(pigGroup.quaternion);
+          pigGroup.position.addScaledVector(forward, speed);
+        }
+        if (keys.down) {
+          const backward = new THREE.Vector3(0, 0, -1);
+          backward.applyQuaternion(pigGroup.quaternion);
+          pigGroup.position.addScaledVector(backward, speed * 0.7);
+        }
+        if (keys.left) pigGroup.rotation.y += rotationSpeed;
+        if (keys.right) pigGroup.rotation.y -= rotationSpeed;
+
+        pigGroup.position.y = Math.max(0.5, Math.min(30, pigGroup.position.y));
+        
+        const maxDist = 60;
+        const horizDist = Math.sqrt(pigGroup.position.x ** 2 + pigGroup.position.z ** 2);
+        if (horizDist > maxDist) {
+          const factor = maxDist / horizDist;
+          pigGroup.position.x *= factor;
+          pigGroup.position.z *= factor;
+        }
+
+        const flapSpeed = 10 + (keys.up ? 4 : 0);
+        wingL.rotation.z = -0.4 + Math.sin(time * flapSpeed) * 0.5;
+        wingR.rotation.z = 0.4 - Math.sin(time * flapSpeed) * 0.5;
+        wingL.rotation.x = 0.2 + Math.cos(time * flapSpeed) * 0.15;
+        wingR.rotation.x = 0.2 + Math.cos(time * flapSpeed) * 0.15;
+        
+        pigGroup.position.y += Math.sin(time * 2.5) * 0.008;
+        body.rotation.z = Math.sin(time * 1.5) * 0.02;
+
+        hunger -= isMobile ? 0.06 : 0.08;
+        if (hunger <= 0) {
+          hunger = 0;
+          gameOver = true;
+          document.getElementById('gameover').style.display = 'block';
+        }
+        updateUI();
+
+        const pigPos = pigGroup.position;
+        for (let i = cans.length - 1; i >= 0; i--) {
+          const can = cans[i];
+          if (pigPos.distanceTo(can.position) < 2.8) {
+            scene.remove(can);
+            cans.splice(i, 1);
+            score++;
+            hunger = Math.min(100, hunger + 18);
+            updateUI();
+            spawnCan();
+          }
+        }
+      }
+
+      cans.forEach((can, index) => {
+        can.rotation.y += 0.015;
+        can.position.y = can.userData.baseY + Math.sin(time * 1.5 + can.userData.phase) * 0.15;
+        can.rotation.z = Math.sin(time * 1.2 + can.userData.phase) * 0.05;
+      });
+
+      const camDist = isMobile ? 16 : 18;
+      const camHeight = isMobile ? 6.5 : 6;
+      const targetCamPos = new THREE.Vector3(
+        pigGroup.position.x - Math.sin(pigGroup.rotation.y) * camDist,
+        pigGroup.position.y + camHeight,
+        pigGroup.position.z - Math.cos(pigGroup.rotation.y) * camDist
+      );
+      camera.position.lerp(targetCamPos, 0.06);
+      camera.lookAt(pigGroup.position.x, pigGroup.position.y + 1, pigGroup.position.z);
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    updateUI();
+
+    document.querySelectorAll('.btn').forEach(btn => {
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
+  </script>
+</body>
+</html>
